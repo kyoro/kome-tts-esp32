@@ -1,6 +1,6 @@
 # Arduino リファレンス
 
-`KomeTTS` クラスと、ボード用の補助関数の一覧です。対象はバージョン 1.0.0、ESP32-S3 と ESP32-P4 です。
+`KomeTTS` クラスと、ボード用の補助関数の一覧です。対象はバージョン 1.1.0、ESP32（無印）、ESP32-S3、ESP32-C3、ESP32-P4 です。
 
 [README](../README.md) | [サンプル](../examples) | C の API は [kome_tts.h](../src/kome_tts.h)
 
@@ -16,6 +16,7 @@
 - [音声出力の準備（KomeTTS_Boards.h）](#音声出力の準備kometts_boardsh)
 - [メモリと構成を選ぶ](#メモリと構成を選ぶ)
 - [最小・最軽量で使う](#最小最軽量で使う)
+- [ESP32（無印）と ESP32-C3 で使う](#esp32無印と-esp32-c3-で使う)
 - [よくある困りごと](#よくある困りごと)
 
 ## 最小の例
@@ -29,7 +30,7 @@ KomeTTS tts;
 
 void setup() {
   Serial.begin(115200);
-  if (!komeBeginAudio(i2s, KomeBoard{4, 5, 6})) Serial.println("no audio");  // BCLK, LRCLK, DIN
+  if (!komeBeginAudio(i2s, KomeBoard{4, 5, 6})) Serial.println("no audio");  // BCLK, LRCLK, DIN。無印は {26, 25, 22} など
   if (!tts.begin() || !tts.attach(i2s, 2)) { Serial.println(tts.errorName()); return; }
 
   tts.addWord("Wi-Fi", "ワ'イファイ");   // 読みを登録
@@ -78,7 +79,7 @@ tts.begin(kome_tts_model_voice(), kome_tts_model_words());      // 英単語 8,8
 | `words` | なし | 英単語の読み。`kome_tts_model_words()` を入れると片仮名で読みます。なければ1文字ずつ読みます |
 | `internal_ram_only` | `false` | PSRAM があっても使わない |
 | `models_in_flash` | `false` | モデルを PSRAM へ写さず、フラッシュから読む。PSRAM を約 316 KB 節約し、少し遅くなります |
-| `low_memory` | `false` | 話していない間、声のバッファを手放す。待機中のRAMが大きく減ります（[下の表](#メモリと構成を選ぶ)） |
+| `low_memory` | `false`（無印と C3 では常に有効） | 話していない間、声のバッファを手放す。待機中のRAMが大きく減ります（[下の表](#メモリと構成を選ぶ)） |
 | `memory_limit` | `0` | エンジンが確保してよいバイト数の上限。`0` は無制限 |
 
 ```cpp
@@ -87,15 +88,23 @@ c.low_memory = true;
 tts.begin(c);
 ```
 
-### `bool attach(Out &out, int channels = 1, int core = 1)`
+### `bool attach(Out &out, int channels = 1, int core = 1, int buffer_ms = 0, int prebuffer_ms = 0)`
 
 `say()` の出力先を決めます。`begin()` の後に呼びます。
 
 - `out` — `write(const uint8_t *, size_t)` を持つもの。`I2SClass` をそのまま渡せます。いっぱいの間は待つ（ブロックする）必要があります。`tts` を使う間は消さないでください
 - `channels` — `2` にすると、同じ音を左右に書きます。`komeBeginAudio()` を使うときは `2` です
-- `core` — 合成するコア。既定の `1` は `loop()` と同じコアです。`-1` で自動
+- `core` — 合成するコア。既定の `1` は `loop()` と同じコアです。`-1` で自動。コアが1つの C3 では、何を渡しても同じです
 
-約 500 ms 分のバッファと、タスク2つを作ります。
+- `buffer_ms`、`prebuffer_ms` — ためておける音の長さと、鳴らし始める前にためる長さ。`0` はチップに合わせた既定値です
+
+| 既定値 | バッファ / 鳴らす前 | バッファのRAM |
+|---|---:|---:|
+| ESP32-C3 | 1000 / 600 ms | 48 KB |
+| ESP32（無印） | 500 / 400 ms | 24 KB |
+| S3、P4 | 500 / 120 ms | 24 KB |
+
+バッファと、タスク2つを作ります。
 
 ### `void end()`
 
@@ -338,7 +347,7 @@ ES8311 の音量を変えます。0〜100、1で 0.5 dB、0 で消音です。�
 
 - 測定は「こんにちは。小さなマイコンだけで、音声を合成しています。」と同じ内容の仮名、ESP-IDF v5.5.7、3回の中央値です。条件と全結果は [bench.md](bench.md) にあります。「最初の音まで」は最初のサンプルが出力関数に渡るまでで、`say()` では再生用にためる分（120 ms の音ができるまで）などが加わります
 - 待機中に持ち続けるRAMは、`kome` で約 215 KB、`low_memory` では約 36 KB です（`TINY` では 122 KB と 25 KB。パソコンで計数）。話している間の最大は、あまり変わりません
-- ほかに、`attach()` で内蔵RAM 約 16 KB と音のバッファ 24 KB（PSRAM 優先）を使います。PSRAM があるときは、モデルの写しもPSRAMに置きます
+- ほかに、`attach()` で内蔵RAM 約 16 KB と音のバッファ（S3 と P4 では 24 KB、PSRAM 優先）を使います。PSRAM があるときは、モデルの写しもPSRAMに置きます
 - 1 KB = 1,000 バイト
 
 スケッチ全体の大きさは、[Speak](../examples/Speak) で S3 が約 820 KB、P4 が約 862 KB です（モデル、I2S、Arduino core を含む）。Partition Scheme は **Huge APP** が確実です。
@@ -368,6 +377,50 @@ tts.sayKana("オフロガ/ワキマ'シタ。");       // お風呂が沸きま�
 
 `KOME_TTS_CHUNK`（1〜32）は、一度に計算する行の数です。小さいほどRAMが減り、遅くなります。既定は16、`TINY` では4です。
 
+## ESP32（無印）と ESP32-C3 で使う
+
+1.1.0 から使えます。書き方は S3 や P4 と同じです。PSRAM は要りません。
+
+| 声と構成 | 1秒の音声を作る時間<br>無印 / C3 | 最初の音まで<br>無印 / C3 | RAM 最大<br>無印 / C3 |
+|---|---:|---:|---:|
+| `kome` | 0.92 / **1.15** 秒 | 406 / 496 ms | 215 / 179 KB |
+| `kome-30k` | 0.66 / 0.81 秒 | 287 / 341 ms | 180 / 159 KB |
+| `kome-min` | 0.52 / 0.64 秒 | 230 / 270 ms | 160 / 146 KB |
+| `TINY`、`kome-min` | 0.66 / 0.72 秒 | 283 / 305 ms | 89 / 98 KB |
+| `TINY` + `KANA_ONLY`、`kome-min` | 0.57 / 0.63 秒 | 130 / 166 ms | 59 / 58 KB |
+
+ESP-IDF のベンチマークでの値です。Arduino の [NoSpeaker](../examples/NoSpeaker)（声は `kome`、2.73 秒の文）では、無印で 1.04 秒、C3 で 1.20 秒でした。
+
+
+- **ボードの選択**: Arduino IDE では **ESP32 Dev Module** か **ESP32C3 Dev Module**。PlatformIO では `esp32dev` か `esp32-c3-devkitm-1`（[platformio.ini](../examples/platformio.ini) の `esp32` と `c3`）
+- **I2S のピン**: 例として、無印は `KomeBoard{26, 25, 22}`、C3 は `KomeBoard{4, 5, 6}`。無印の GPIO 6〜11 はフラッシュ用なので使えません。GPIO 34〜39 は入力専用です
+- **C3 では `kome-30k` か `kome-min` を勧めます**。`tts.begin(kome_tts_model_voice_30k());`
+- `TINY` の声は `kome-30k` か `kome-min` に。`TINY` の `kome` は、どちらのチップでも実時間の約 1.5 倍かかります
+- **ESP-IDF の監視タイマー**: 数秒かかる合成の間、合成するコアの待機タスクは動けません。ESP-IDF の既定（`CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0` など）では、5秒を超えると警告が出ます。サンプルでは `CONFIG_ESP_TASK_WDT_EN=n` にしています。Arduino の C3 では、待機タスクは監視されません
+
+### 実時間に間に合わないとき
+
+1秒の音声を作るのに r 秒かかり、r が 1 より大きいときは、鳴らし始めてから少しずつ遅れ、音が途切れます。
+
+- **先に全部作ってから鳴らす**のが確実です。[`speak()`](#話す波形を受け取る) で波形をファイルに保存し、終わってから再生します。必要な容量は1秒あたり 48 KB です
+
+```cpp
+File f = LittleFS.open("/voice.pcm", "w");
+tts.speak("まもなく、三番線に電車が参ります。", [&](const int16_t *pcm, size_t n) { return f.write((const uint8_t *)pcm, n * 2) == n * 2; });
+f.close();
+
+f = LittleFS.open("/voice.pcm");                    // 24 kHz、16ビット、モノラル
+int16_t mono[256], stereo[512];
+for (size_t n; (n = f.read((uint8_t *)mono, sizeof mono) / 2) > 0;) {
+  for (size_t i = 0; i < n; i++) stereo[2 * i] = stereo[2 * i + 1] = mono[i];
+  i2s.write((const uint8_t *)stereo, n * 4);
+}
+f.close();
+```
+
+- **ためてから鳴らす**: 全体が L 秒の文なら、最初の音から約 (r - 1) × L 秒ぶんを先に作っておけば途切れません。`attach()` の `buffer_ms` と `prebuffer_ms` で、ためる量を変えられます。ただし1秒ぶんで 48 KB のRAMを使うので、足せる量は限られます
+- **短く区切る**: 文と文の間に少し間が空いてもよければ、`say()` を短い文に分けて呼びます
+
 ## よくある困りごと
 
 | 症状 | 確かめること |
@@ -377,7 +430,7 @@ tts.sayKana("オフロガ/ワキマ'シタ。");       // お風呂が沸きま�
 | `out of memory` | PSRAM の設定（FNK0104B は OPI PSRAM）。PSRAM がなければ `low_memory`。Wi-Fi などを始める前に `begin()` する |
 | 音が出ない | `begin()` と `attach()` の戻り値、ピン、アンプの有効化。[NoSpeaker](../examples/NoSpeaker) で合成だけを確かめられます |
 | 音が速い・高い | I2S を 24,000 Hz で始めているか。`komeBeginAudio()` を使うときは `attach(i2s, 2)` |
-| 途切れる | `underruns` を見る。同じコアの重い処理を減らすか、`attach()` の `core` を変える |
+| 途切れる | `underruns` を見る。無印と C3 は[こちら](#実時間に間に合わないとき)。同じコアの重い処理を減らすか、`attach()` の `core` を変える |
 | `addWord()` が `busy` | 話している最中です。先に `wait()` |
 | 登録した語が効かない | 大文字と小文字 |
 | `speak()` で再起動する | スタック不足かもしれません。`SET_LOOP_TASK_STACK_SIZE(12 * 1024);` |

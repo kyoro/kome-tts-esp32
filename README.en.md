@@ -1,6 +1,6 @@
 # kome-tts-esp32
 
-**Japanese text to speech the size of a grain of rice** (*kome*), running entirely on an ESP32-S3 or ESP32-P4. The smallest build takes **52 KB of flash and 59 KB of RAM, without PSRAM** (ESP32-S3). Reading ordinary Japanese text with kanji starts at 326 KB of flash and 89 KB of RAM.
+**Japanese text to speech the size of a grain of rice** (*kome*), running entirely on an ESP32, ESP32-S3, ESP32-C3 or ESP32-P4. The smallest build takes **52 KB of flash and 59 KB of RAM, without PSRAM** (ESP32-S3). Reading ordinary Japanese text with kanji starts at 326 KB of flash and 89 KB of RAM.
 
 There are two sister projects: [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) with more voices and spoken English, and [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32), which is smaller still. See [which one to choose](#sister-projects-and-which-one-to-choose).
 
@@ -53,6 +53,18 @@ For the sentence 「こんにちは。小さなマイコンだけで、音声を
 
 Everything measured, and how to repeat it: **[docs/bench.md](docs/bench.md)**.
 
+The same sentence on an ESP32 (240 MHz) and an ESP32-C3 (160 MHz), both without PSRAM and with 4 MB of flash, measured on 2026-12-27:
+
+| Build | Voice | Time for 1 s of speech, ESP32 / C3 | First sample, ESP32 / C3 | Peak RAM, ESP32 / C3 |
+|---|---|---:|---:|---:|
+| Standard | `kome` | 0.92 / **1.15** s | 406 / 496 ms | 215 / 179 KB |
+| Standard | `kome-30k` | 0.66 / 0.81 s | 287 / 341 ms | 180 / 159 KB |
+| Standard | `kome-min` | **0.52 / 0.64 s** | 230 / 270 ms | 160 / 146 KB |
+| Small (`TINY`) | `kome-min` | 0.66 / 0.72 s | 283 / 305 ms | 89 / 98 KB |
+| Smallest (`TINY` + `KANA_ONLY`) | `kome-min` | 0.57 / 0.63 s | **130 / 166 ms** | **59 / 58 KB** |
+
+The flash size is about that of the S3 on the ESP32, and 23 to 32 KB more on the ESP32-C3 (52 / 75 KB for the smallest build).
+
 ### Three voices
 
 The same female voice (mio of chibi-tts) in three sizes. Only the one you use is linked.
@@ -79,30 +91,58 @@ See [docs/testing.md](docs/testing.md).
 
 ## Sister projects, and which one to choose
 
-Three ports of small Japanese text to speech engines to the ESP32-S3 and ESP32-P4, by the same author. They are used in almost the same way (`begin()`, `attach()`, `say()`), so it is easy to change from one to another.
+Three ports of small Japanese text to speech engines to the ESP32 family (ESP32, S3, C3, P4), by the same author. They are used in almost the same way (`begin()`, `attach()`, `say()`), so it is easy to change from one to another.
 
 | | [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) 🫘 | [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32) 🍚 | [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32) 🌾 |
 |---|---|---|---|
 | In a word | **Expression**: several voices, real English | **Balance**: reads with the same model as mame, at less than half the size if needed | **Smallest**: fits where almost nothing is left |
 | Good for | Talking robots, information terminals, texts with English | Reading any text, appliances, devices with Wi-Fi or a display | Fixed sentences and numbers, clocks, sensors, adding a voice to an existing device |
 | Flash (S3) | 709 KB | 326 to 474 KB (52 KB for kana only) | **39 KB** (23 KB for kana only) |
-| Peak RAM | 269 KB | 89 to 226 KB (59 KB for kana only) | **27 KB** |
+| Flash (ESP32 / C3) | 717 / 743 KB | 326 to 474 / 350 to 506 KB (52 / 75 KB for kana only) | **39 / 46 KB** (23 / 29 KB for kana only) |
+| Peak RAM (P4, S3) | 269 KB | 89 to 226 KB (59 KB for kana only) | **27 KB** |
+| Peak RAM (ESP32 / C3) | 187 / 182 KB | 89 to 215 / 98 to 179 KB (59 / 58 KB for kana only) | **26 / 26 KB** |
 | Time for 1 s of speech, P4 / S3 | 0.30 / 0.54 s | 0.25 to 0.30 / 0.46 to 0.53 s | **0.16 / 0.31 s** |
+| The same, ESP32 / C3 | 0.94 / **1.47** s (slower than real time on the C3) | 0.66 to 0.92 / 0.72 to 1.15 s | **0.33 / 0.56 s** |
 | First sample, P4 / S3 | 95 / 162 ms | 73 to 100 / 128 to 165 ms | **31 / 60 ms** |
+| The same, ESP32 / C3 | 411 / 651 ms | 283 to 406 / 305 to 496 ms | **65 / 133 ms** |
 | Voices | 2 male, 2 female | 1 female, in three sizes | 1, made in two ways |
 | Model that reads kanji | 253 KB | 253 KB, the same as mame | 5.6 KB, 1,050 kanji, others are skipped |
 | English | spoken as English | 8,898 words in kana (optional) | letter by letter, or by simple rules |
 | Port of | [mame-tts](https://github.com/shunmoridev/mame-tts) | [kome-tts](https://github.com/satoru-net/kome-tts) | [awa-tts](https://github.com/sizumita/awa-tts) |
 
 - **If in doubt, take kome-tts-esp32.** Take mame-tts-esp32 for a choice of voices or English pronunciation, and awa-tts-esp32 if space is short or the sentences are known in advance
+- **For the ESP32 and the ESP32-C3** take awa, or kome with the voice `kome-min` or `kome-30k`: they have time to spare. mame just keeps up on the ESP32, with both cores, and does not on the ESP32-C3
 - The numbers come from the benchmarks of each project ([mame](https://github.com/kyoro/mame-tts-esp32/blob/main/docs/bench.md), [kome](https://github.com/kyoro/kome-tts-esp32/blob/main/docs/bench.md), [awa](https://github.com/kyoro/awa-tts-esp32/blob/main/docs/bench.md)), on the same boards with the same sentence. The flash size of mame was taken before the linker removes unused parts. 1 KB = 1,000 bytes
 - The voices were not compared by listening
+
+## On the ESP32 and the ESP32-C3
+
+Since version 1.1.0 the original ESP32 and the ESP32-C3 work too. A development board with 4 MB of flash and no PSRAM is enough, and all voices and functions are the same.
+
+- **ESP32**: every voice of the standard build is faster than real time
+- **ESP32-C3**: take `kome-30k` or `kome-min`, `tts.begin(kome_tts_model_voice_30k());`. The largest voice, `kome`, is a little too slow (1.15), though it played texts of 0.9 to 9.1 s in the background without gaps
+- `TINY` with the voice `kome` is too slow on both (1.51 / 1.54)
+
+The ESP32-C3 has no floating-point unit and computes with whole numbers. Readings and accents are the same.
+
+**Where it is slower than real time, make everything first and play it afterwards**: write the samples that `speak()` hands over to a file on an SD card or in flash. One second of speech is 48 KB.
+
+**No speaker needed to try it**: [NoSpeaker](examples/NoSpeaker) (Arduino) and [pcm](examples/esp_idf/pcm) (ESP-IDF) take the samples in a function and print speed and memory.
+
+```sh
+PLATFORMIO_SRC_DIR=NoSpeaker pio run -d examples -e esp32 -t upload -t monitor   # ESP32-C3: -e c3
+```
+
+The examples use the I2S pins BCLK 26, LRCLK 25, DIN 22 on the ESP32 (`KomeBoard{26, 25, 22}`) and 4, 5, 6 on the ESP32-C3. GPIO 6 to 11 of the ESP32 belong to its flash.
+
+Tested on an ESP32 rev 3.1 and an ESP32-C3 rev 0.4: speed, memory, the samples against a computer, and playing through the I2S driver. **No amplifier or speaker was connected**, and Wi-Fi was not running at the same time.
+
 
 ## Good for
 
 - Notices such as "the bath is ready" or "the door is open", any number of them in little flash: in the smallest build a sentence is some tens of bytes of kana
 - Sentences whose content changes: numbers, temperatures, names of goods
-- An ESP32-S3 without PSRAM, or devices that need their RAM for Wi-Fi, a display or something else
+- An ESP32, ESP32-C3 or ESP32-S3 without PSRAM, or devices that need their RAM for Wi-Fi, a display or something else
 - Devices without a network. The text never leaves the device
 - Small robots, clocks, hobby electronics, teaching
 
@@ -120,7 +160,7 @@ Three ports of small Japanese text to speech engines to the ESP32-S3 and ESP32-P
 **PlatformIO**: `lib_deps = https://github.com/kyoro/kome-tts-esp32.git` with the [pioarduino](https://github.com/pioarduino/platform-espressif32) platform, see [examples/platformio.ini](examples/platformio.ini). To build an example:
 
 ```sh
-PLATFORMIO_SRC_DIR=SerialSpeaker pio run -d examples -e s3 -t upload -t monitor   # P4: -e p4
+PLATFORMIO_SRC_DIR=SerialSpeaker pio run -d examples -e s3 -t upload -t monitor   # P4: -e p4, ESP32: -e esp32, ESP32-C3: -e c3
 ```
 
 **ESP-IDF**: in `main/idf_component.yml`
@@ -152,11 +192,11 @@ tts.sayKana("ア'メガ/フ'ル。");                               // with the 
 
 ## Examples and what was tested
 
-Arduino: [Speak](examples/Speak), [Tiny](examples/Tiny), [SerialSpeaker](examples/SerialSpeaker), [Voices](examples/Voices), [KanaAndWords](examples/KanaAndWords), [TalkingClock](examples/TalkingClock), [TouchDisplay](examples/TouchDisplay), [WebSpeaker](examples/WebSpeaker), [NoSpeaker](examples/NoSpeaker). ESP-IDF: [speak](examples/esp_idf/speak), [tiny](examples/esp_idf/tiny), [serial_speaker](examples/esp_idf/serial_speaker), [benchmark](examples/esp_idf/benchmark). All of them build; the Japanese README lists which ran on a board.
+Arduino: [Speak](examples/Speak), [Tiny](examples/Tiny), [SerialSpeaker](examples/SerialSpeaker), [Voices](examples/Voices), [KanaAndWords](examples/KanaAndWords), [TalkingClock](examples/TalkingClock), [TouchDisplay](examples/TouchDisplay), [WebSpeaker](examples/WebSpeaker), [NoSpeaker](examples/NoSpeaker). ESP-IDF: [pcm](examples/esp_idf/pcm), [speak](examples/esp_idf/speak), [tiny](examples/esp_idf/tiny), [serial_speaker](examples/esp_idf/serial_speaker), [benchmark](examples/esp_idf/benchmark). All of them build; the Japanese README lists which ran on a board.
 
 **Nobody listened** in the tests on the boards. Samples, speed, memory and gapless playback were checked, how it sounds through a speaker was not.
 
-ESP32-S3 and ESP32-P4 only, with ESP-IDF 5.5.7 or Arduino core 3.3 (pioarduino 55.03.312-1).
+ESP32, ESP32-S3, ESP32-C3 and ESP32-P4, with ESP-IDF 5.5.7 or Arduino core 3.3 (pioarduino 55.03.312-1).
 
 ## Limits
 

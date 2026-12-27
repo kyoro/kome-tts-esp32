@@ -9,7 +9,9 @@ namespace kome {
 
 struct CnnSpec {
   int d = 0, hidden = 0, blocks = 0, loops = 0;
-  int fraction = 16;                  // KOME_FIXED: bits behind the point of the rows given to push()
+#if KOME_FIXED
+  int fraction = 16;                  // bits behind the point of the rows given to push()
+#endif
   bool dilated = false;               // 1, 2, 4, 1, 2, 4, ... per loop
   Packed dw[2], w1[2], w2[2];         // one set per block, used in every loop
   const uint8_t *g = nullptr, *b = nullptr;  // float16 [blocks * loops, d]

@@ -170,7 +170,11 @@ kome_tts_err_t kome_tts_create(const kome_tts_config_t *config, kome_tts_t **out
   t->heap.prefer_internal = c->internal_ram_only;
   t->heap.limit = c->memory_limit;
   t->heap.now = t->heap.peak = sizeof *t;
+#if defined(ESP_PLATFORM) && (KOME_FIXED || CONFIG_IDF_TARGET_ESP32)
+  t->low_memory = true;  // little RAM: always
+#else
   t->low_memory = c->low_memory;
+#endif
   if (!c->models_in_flash && !c->internal_ram_only) {
     kome_tts_blob_t *b[] = {&copy.voice, &copy.yomi, &copy.words};
     for (int i = 0; i < 3; i++) if ((t->copies[i] = copy_to_psram(*b[i]))) b[i]->data = t->copies[i];

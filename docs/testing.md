@@ -4,6 +4,7 @@
 cmake -B build && cmake --build build -j && ctest --test-dir build -j8
 cmake -B build-asan -DKOME_TTS_SANITIZE=ON && cmake --build build-asan -j && ctest --test-dir build-asan -j8
 cmake -B build-tiny -DKOME_TTS_TINY=ON && cmake --build build-tiny -j && ctest --test-dir build-tiny -j8
+cmake -B build-fixed -DKOME_TTS_FIXED=ON && cmake --build build-fixed -j && ctest --test-dir build-fixed -j8     # the engine of the ESP32-C3
 ```
 
 | Test | Checks |
@@ -39,6 +40,14 @@ Results for 1.0.0:
 - **Voice.** 141 results, 47 sentences with each voice. 139 have the same length: a signal to noise ratio of 42.4 dB on average, at least 27.7 dB. Two are one frame (10.7 ms) longer or shorter, so their samples cannot be compared. These numbers are from a Mac; the last bits of floating point differ between computers, and with them which sentences are affected (in CI, gcc on x86: 140 sentences, 41.7 dB on average, at least 26.9 dB, one of another length). Small differences in pitch move the phase, which lowers this number. The test gives both the same gain, because the loudness is handled differently here.
 - **`KOME_TTS_TINY`.** Voice: 34.3 dB on average, at least 20.2 dB, all of the same length. Text: 136 of 4,036 lines are read differently from the standard build, because of rare letters such as é and ﬁ; the 36 natural lines are the same.
 - **Chips.** The samples of both boards agree with the ones of a computer to 43 dB and more (standard) and 41 dB (`KANA_ONLY`); the number of samples is equal.
+
+## The ESP32 and the ESP32-C3, 1.1.0
+
+- **ESP32.** The samples agree with the ones of a computer to 43 dB and more (standard) and 34 dB (`TINY` + `KANA_ONLY`).
+- **ESP32-C3.** Its pitch differs a little from that of the floats, the pulses move, and subtracting the samples says nothing. So the magnitudes of the spectra are compared: 69 dB and more against the same engine on a computer, and kome-min bit for bit. Against the floating-point engine 21 to 29 dB for four of five results. The fifth, the longest text, is two frames (21 ms) shorter, so its spectra cannot be compared in this way; two others differ by one frame.
+- **The ESP32-S3 and the ESP32-P4 are unchanged.** Of the functions in the compiled library, 262 of 267 (S3) and 135 of 138 (P4) are the same machine code as in 1.0.0, among them all kernels, the convolutions and the vocoder. The others prepare calls, read text or start the player. On a computer the standard build makes the same samples as 1.0.0 with all three voices, bit for bit. These two boards were not connected for 1.1.0.
+- The tests above pass in every variant, also with the sanitizers and with warnings as errors.
+- Arduino core 3.3: [NoSpeaker](../examples/NoSpeaker) ran on both boards, and so did [pcm](../examples/esp_idf/pcm) and [serial_speaker](../examples/esp_idf/serial_speaker) with ESP-IDF, the last one through the I2S driver. **Nothing was connected to the pins, and nobody listened.**
 
 ## Not tested
 

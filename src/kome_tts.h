@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define KOME_TTS_VERSION "1.0.0"
+#define KOME_TTS_VERSION "1.1.0"
 #define KOME_TTS_SAMPLE_RATE 24000
 
 typedef struct kome_tts kome_tts_t;

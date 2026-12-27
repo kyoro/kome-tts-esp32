@@ -3,7 +3,7 @@
 //
 // Two weights lie in one 32-bit word, 16 bits apart, so that one multiplication serves two
 // columns. The two sums stay apart as long as they fit in 16 bits: the activations are cut
-// to about 9 bits, and after some 20 of them the sums move to 32 bits each. Activations
+// to about 10 bits, and after some 10 of them the sums move to 32 bits each. Activations
 // that are 0, about half of them after the ReLU, are left out.
 #define KOME_INNER_LOOPS 1
 #include "optimize.h"
@@ -17,6 +17,7 @@ namespace kome {
 namespace {
 constexpr int kReach = 3;    // the kernel is 7 wide
 constexpr int kOnce = 6;     // activations multiplied in one go
+constexpr int kShare = 3;    // or this many of the largest
 constexpr int kStride = 64;  // bytes from one row of a tile to the next
 constexpr int kRow = 2048;   // steps of a stored row, whose values have a mean square of 1 and so never pass 16
 
@@ -128,9 +129,9 @@ KOME_HOT uint32_t or_all(const int32_t *x, int n) {
 /// Writes row / its magnitude * unit, and returns that magnitude in the unit of the row.
 template <class T> KOME_HOT int32_t scale(const int32_t *x, T *out, int d, float unit) {
   // The squares of 14 bits each, so that 256 of them fit.
-  const int by = std::max(0, bits_of(or_all(x, d)) - 14); const int32_t half = 1 << by >> 1;
+  const int by = std::max(1, bits_of(or_all(x, d)) - 14);
   uint32_t s = 0;
-  KOME_UNROLL for (int i = 0; i < d; i++) { const int32_t v = (x[i] + half) >> by; s += (uint32_t)(v * v) >> 4; }
+  KOME_UNROLL for (int i = 0; i < d; i++) { const int32_t v = ((x[i] >> (by - 1)) + 1) >> 1; s += (uint32_t)(v * v) >> 4; }
   const float r = sqrtf(ldexpf((float)s, 2 * by + 4) / (float)d + 515);  // 1.2e-7 in Q32; next to nothing in rows with fewer bits
   const int32_t k = to_fixed(unit / r, 28);
   KOME_UNROLL for (int i = 0; i < d; i++) out[i] = (T)((mulh((int32_t)((uint32_t)x[i] * 32), k) + 1) >> 1);
@@ -218,27 +219,36 @@ void normalize(const int32_t *x, int32_t *out, int d) { scale(x, out, d, 65536);
 const char *kernel_name() { return "whole numbers, two weights per word"; }
 
 KOME_HOT int Scratch::pick(int row, const int32_t *x, int n, int bits) {
-  const int top = (1 << bits) - 1; const int32_t budget = 32767 / top, most = budget / kOnce;
-  TermRow &r = list[row]; Term *o = terms.data() + (size_t)row * width; uint8_t *run = marks.data() + (size_t)row * (width / kOnce + 1);
-  r.terms = o; r.runs = run;
+  // The products of a group must fit in 16 bits. With kShare large activations it is full; most
+  // groups get kOnce small ones, so that the activations can keep more bits.
+  const int top = (1 << bits) - 1; const int32_t budget = 32767 / top, most = budget / kShare;
+  TermRow &r = list[row]; Term *const terms_ = terms.data() + (size_t)row * width; uint8_t *const marks_ = marks.data() + (size_t)row * (width / kOnce + 1);
+  r.terms = terms_; r.runs = marks_;
   const uint32_t all = or_all(x, n);
-  int e = std::max(0, bits_of(all) - 11);  // at most 2 too few
+  int e = std::max(0, bits_of(all) - 12);  // at most 3 too few
   if (all >> e > (uint32_t)most) { uint32_t m = 0; for (int i = 0; i < n; i++) { const uint32_t a = (uint32_t)absolute(x[i]); if (a > m) m = a; } while ((m >> e) + 1 > (uint32_t)most) e++; }
-  const int32_t half = 1 << e >> 1; int32_t sum = 0, used = 0, six = 0;
-  *run = 0;
-  Term *stop = o + kOnce;
-  auto six_done = [&] { if (used + six > budget) { *++run = 0; used = 0; } used += six; ++*run; six = 0; stop += kOnce; };
-  uint32_t at = 0;
-  KOME_UNROLL for (const int32_t *p = x, *const end = x + n; p < end; p++, at += kStride) {
-    const int32_t a = (*p + half) >> e;
-    if (!a) continue;
-    const Term t = {(uint16_t)at, (int16_t)a}; *o++ = t; sum += a; six += absolute(a);
-    if (o == stop) six_done();
+  for (;; e++) {
+    const int32_t half = 1 << e >> 1; int32_t sum = 0, used = 0, six = 0;
+    Term *o = terms_, *stop = o + kOnce; uint8_t *run = marks_;
+    *run = 0;
+    auto close = [&] { while (o != stop) *o++ = {0, 0}; if (used + six > budget) { *++run = 0; used = 0; } used += six; ++*run; six = 0; stop += kOnce; };
+    uint32_t at = 0; const int32_t *p = x, *const end = x + n;
+    KOME_UNROLL for (; p < end; p++, at += kStride) {
+      const int32_t a = (*p + half) >> e;
+      if (!a) continue;
+      const int32_t size = absolute(a);
+      if (six + size > budget) { close(); if (stop > terms_ + width) break; }
+      const Term t = {(uint16_t)at, (int16_t)a}; *o++ = t; sum += a; six += size;
+      if (o == stop) { close(); if (stop > terms_ + width) { p++; break; } }
+    }
+    // Full before the end: too many small groups. Smaller numbers make larger ones.
+    while (p < end && !((*p + half) >> e)) p++;
+    if (p < end) continue;
+    if (six) close();
+    if (*run) *++run = 0;
+    r.sum = sum;
+    return e;
   }
-  if (o != stop - kOnce) { while (o != stop) *o++ = {0, 0}; six_done(); }
-  if (*run) *++run = 0;
-  r.sum = sum;
-  return e;
 }
 
 bool Scratch::fit(const CnnSpec &s, int chunk) {

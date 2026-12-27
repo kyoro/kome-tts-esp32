@@ -1,5 +1,5 @@
-version: "1.0.0"
-description: Japanese text to speech with a 64 KB voice that runs on the ESP32-S3 and ESP32-P4 alone. An unofficial port of kome-tts.
+version: "1.1.0"
+description: Japanese text to speech with a 64 KB voice that runs on the ESP32, S3, C3 and P4 alone. An unofficial port of kome-tts.
 url: https://github.com/kyoro/kome-tts-esp32
 repository: https://github.com/kyoro/kome-tts-esp32.git
 license: Apache-2.0

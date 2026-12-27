@@ -328,7 +328,10 @@ bool Yomi::load(const void *data, size_t size) {
   if (!emb.powers || !pe.powers || up.powers || out.powers || acc.powers) return false;
   for (int i = 0; i < 16; i++) { emb_scale_[i] = (float)(exp2(emb.base + emb.step * i) / 2); pe_scale_[i] = (float)(exp2(pe.base + pe.step * i) / 2); }
   const int d = up.cols; Json loops = h.at("loops");
-  spec_.d = d; spec_.blocks = 2; spec_.loops = loops.integer(1, 8); spec_.dilated = false; spec_.fraction = 12;  // its rows grow to some 1000
+  spec_.d = d; spec_.blocks = 2; spec_.loops = loops.integer(1, 8); spec_.dilated = false;
+#if KOME_FIXED
+  spec_.fraction = 12;  // its rows grow to some 1000
+#endif
   if (!loops.ok() || emb.cols != up.rows || d % 8 || up.rows % 8 || out.rows != d || acc.rows != d || acc.cols != 9 || pe.cols != out.cols || out.cols > 64) return false;
   for (int b = 0; b < 2; b++) {
     char name[8] = "dw.0"; name[3] = (char)('0' + b);
@@ -514,7 +517,7 @@ bool Yomi::read(Scratch &s, View text, Reading &out, const Vec<UserWord> *words,
     for (int i = 0; i < m; i++) {
       const uint32_t id = x[fed + i]; const float scale = emb_scale_[bits_at(emb_.scale, id, 4)];
       int32_t line[64]; float row[kMaxInner];
-      for (int j = 0; j < de; j++) line[j] = to_fixed((float)(2 * bits_at(emb_.q, id * de + j, 2) - 3) * scale, 16);
+      for (int j = 0; j < de; j++) line[j] = within(to_fixed((float)(2 * bits_at(emb_.q, id * de + j, 2) - 3) * scale, 16), 1 << 29);
       s.product(line, up_, row);
       normalize(row, row, d);
       for (int j = 0; j < d; j++) h[(size_t)i * d + j] = to_fixed(row[j], spec_.fraction);

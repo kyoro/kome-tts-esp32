@@ -15,6 +15,7 @@ The models and the algorithms are those of the stand-alone edition of [kome-tts]
 | `internal/voice`, `vocoder` | Symbols to samples | `ios/engine/src/voice.rs` |
 | `internal/level.h` | Loudness and limiter | `level()` in `ios/engine/src/lib.rs` |
 | `internal/cnn`, `kernels`, `simd_*.S` | Convolutions and matrix products | |
+| `internal/*_fixed.cpp`, `fixed.h` | The voice with whole numbers, for the ESP32-C3 | |
 | `internal/tensors` | The model file format, with bounds checks | |
 | `internal/optimize.h` | The small builds, compiler options | |
 | `kome_tts` | Public C API | |
@@ -24,6 +25,10 @@ The models and the algorithms are those of the stand-alone edition of [kome-tts]
 ## Numbers
 
 Weights stay in 3 or 4 bits, as in the file. Eight columns at a time are unpacked to 16 bits in internal RAM and multiplied with a whole row of activations. Activations are rounded to 16 bits for each row, sums are exact 32 bit integers. So the vector instructions give exactly the same result as C, which the benchmark checks on the chips. Normalization, depthwise convolutions, residuals and the vocoder use the FPU.
+
+## Whole numbers
+
+The ESP32-C3 has no floating-point unit; an operation on floats takes some 100 cycles there. `*_fixed.cpp` and `fixed.h` compute with 16 and 32 bits instead. The compiler's macros choose them for every chip without such a unit, and `-DKOME_TTS_FIXED` for a test on a computer. Two weights share one 32 bit word, 16 bits apart, so that one multiplication serves two columns. For this the activations are cut to about 10 bits, zeros are skipped, and after some ten products, or earlier if they are large, both sums move to 32 bits. The Fourier transform keeps as many bits as fit. Readings do not depend on this; the pitch differs by a very small amount.
 
 ## Streaming
 
@@ -47,8 +52,8 @@ The silence of 0.14 s before the first word is shortened to about 50 ms. `full_l
 
 ## Memory
 
-An engine allocates its large buffers when it is created, or with `low_memory` for every sentence, and reports what it used in `kome_tts_stats_t`. All allocations go through one place (`Heap`), which can be limited and remembers a failure; speaking then ends with `KOME_TTS_ERR_MEMORY` and the engine stays usable. There are no exceptions and no RTTI.
+An engine allocates its large buffers when it is created, or with `low_memory` for every sentence, and reports what it used in `kome_tts_stats_t`. The ESP32 and the ESP32-C3 always work as with `low_memory`. All allocations go through one place (`Heap`), which can be limited and remembers a failure; speaking then ends with `KOME_TTS_ERR_MEMORY` and the engine stays usable. There are no exceptions and no RTTI.
 
 ## Tasks
 
-`kome_tts_speak()` runs in the calling task. An engine does one thing at a time and returns `KOME_TTS_ERR_BUSY` otherwise; only `kome_tts_stop()` may be called from another task. The player runs the engine on core 1 and a small output task with a higher priority.
+`kome_tts_speak()` runs in the calling task. An engine does one thing at a time and returns `KOME_TTS_ERR_BUSY` otherwise; only `kome_tts_stop()` may be called from another task. The player runs the engine on core 1, if there is one, and a small output task with a higher priority.

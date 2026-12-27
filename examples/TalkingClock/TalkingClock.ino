@@ -8,8 +8,12 @@
 
 #if CONFIG_IDF_TARGET_ESP32P4
 const KomeBoard board = KOME_BOARD_P4_NANO;
-#else
+#elif CONFIG_IDF_TARGET_ESP32S3
 const KomeBoard board = KOME_BOARD_FREENOVE_S3;  // an I2S amplifier: {BCLK, LRCLK, DIN}
+#elif CONFIG_IDF_TARGET_ESP32
+const KomeBoard board = {26, 25, 22};  // an I2S amplifier: BCLK, LRCLK, DIN. Not GPIO 6 to 11, they are the flash
+#else
+const KomeBoard board = {4, 5, 6};  // an I2S amplifier: BCLK, LRCLK, DIN
 #endif
 
 I2SClass i2s;
