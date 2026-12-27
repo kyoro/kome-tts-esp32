@@ -2,6 +2,8 @@
 
 **Japanese text to speech the size of a grain of rice** (*kome*), running entirely on an ESP32-S3 or ESP32-P4. The smallest build takes **52 KB of flash and 59 KB of RAM, without PSRAM** (ESP32-S3). Reading ordinary Japanese text with kanji starts at 326 KB of flash and 89 KB of RAM.
 
+There are two sister projects: [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) with more voices and spoken English, and [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32), which is smaller still. See [which one to choose](#sister-projects-and-which-one-to-choose).
+
 [日本語](README.md) | [Arduino reference (Japanese)](docs/arduino.md) | [Benchmarks](docs/bench.md) | [How it works](docs/architecture.md) | [Porting notes (Japanese)](docs/porting.md) | [Tests](docs/testing.md) | [Credits](NOTICE)
 
 ```cpp
@@ -63,20 +65,6 @@ The same female voice (mio of chibi-tts) in three sizes. Only the one you use is
 
 According to kome-tts, the larger ones are closer to the original voice, and `kome-min` sounds a little worse but was understood without trouble in their listening. This port has not been judged by listening.
 
-### Beside mame-tts-esp32
-
-[mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) is a port of mame-tts by the same author. Same boards, same sentence.
-
-| | mame-tts-esp32 | Standard | Small | Smallest |
-|---|---:|---:|---:|---:|
-| Flash (S3) | 709 KB | 474 KB | 326 KB | **52 KB** |
-| Peak RAM | 269 KB | 226 KB | 89 KB | **59 KB** |
-| Time for 1 s of speech, P4 / S3 | 0.30 / 0.54 s | 0.30 / 0.53 s | 0.25 / 0.46 s | 0.24 / 0.43 s |
-| Voices | 2 male, 2 female | 1 female | 1 female | 1 female |
-| English | spoken as English | 8,898 words in kana | spelled out | – |
-
-The numbers of mame-tts-esp32 are [its own measurements](https://github.com/kyoro/mame-tts-esp32/blob/v1.0.0/docs/bench.md) (voice mio, median of 10). Its flash size was counted a little differently, before the linker removes unused parts. Choose mame-tts-esp32 for more voices and real English, this one for size.
-
 ### Accuracy
 
 Readings and accents come from mame-yomi. kome-tts reports 79.6 % of sentences read correctly and 80.8 % of accents matching (1,000 sentences of JSUT). This was not measured again; instead the port was compared with the official kome-tts:
@@ -88,6 +76,27 @@ Readings and accents come from mame-yomi. kome-tts reports 79.6 % of sentences r
 | Samples (standard, 141 sentences over three voices) | 139 of the same length, signal to noise ratio 42.4 dB on average, at least 27.7 dB; two are 10.7 ms longer or shorter |
 
 See [docs/testing.md](docs/testing.md).
+
+## Sister projects, and which one to choose
+
+Three ports of small Japanese text to speech engines to the ESP32-S3 and ESP32-P4, by the same author. They are used in almost the same way (`begin()`, `attach()`, `say()`), so it is easy to change from one to another.
+
+| | [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) 🫘 | [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32) 🍚 | [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32) 🌾 |
+|---|---|---|---|
+| In a word | **Expression**: several voices, real English | **Balance**: reads with the same model as mame, at less than half the size if needed | **Smallest**: fits where almost nothing is left |
+| Good for | Talking robots, information terminals, texts with English | Reading any text, appliances, devices with Wi-Fi or a display | Fixed sentences and numbers, clocks, sensors, adding a voice to an existing device |
+| Flash (S3) | 709 KB | 326 to 474 KB (52 KB for kana only) | **39 KB** (23 KB for kana only) |
+| Peak RAM | 269 KB | 89 to 226 KB (59 KB for kana only) | **27 KB** |
+| Time for 1 s of speech, P4 / S3 | 0.30 / 0.54 s | 0.25 to 0.30 / 0.46 to 0.53 s | **0.16 / 0.31 s** |
+| First sample, P4 / S3 | 95 / 162 ms | 73 to 100 / 128 to 165 ms | **31 / 60 ms** |
+| Voices | 2 male, 2 female | 1 female, in three sizes | 1, made in two ways |
+| Model that reads kanji | 253 KB | 253 KB, the same as mame | 5.6 KB, 1,050 kanji, others are skipped |
+| English | spoken as English | 8,898 words in kana (optional) | letter by letter, or by simple rules |
+| Port of | [mame-tts](https://github.com/shunmoridev/mame-tts) | [kome-tts](https://github.com/satoru-net/kome-tts) | [awa-tts](https://github.com/sizumita/awa-tts) |
+
+- **If in doubt, take kome-tts-esp32.** Take mame-tts-esp32 for a choice of voices or English pronunciation, and awa-tts-esp32 if space is short or the sentences are known in advance
+- The numbers come from the benchmarks of each project ([mame](https://github.com/kyoro/mame-tts-esp32/blob/main/docs/bench.md), [kome](https://github.com/kyoro/kome-tts-esp32/blob/main/docs/bench.md), [awa](https://github.com/kyoro/awa-tts-esp32/blob/main/docs/bench.md)), on the same boards with the same sentence. The flash size of mame was taken before the linker removes unused parts. 1 KB = 1,000 bytes
+- The voices were not compared by listening
 
 ## Good for
 
