@@ -42,4 +42,4 @@ Results for 1.0.0:
 
 ## Not tested
 
-Nothing was played through a speaker, and nobody judged how the voices sound here. The tests on the boards ran without sound.
+Nobody listened to the boards or judged how the voices sound here. The automatic tests on the boards run at volume 0 or without an output.

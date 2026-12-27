@@ -145,7 +145,7 @@ tts.sayKana("ア'メガ/フ'ル。");                               // with the 
 
 Arduino: [Speak](examples/Speak), [Tiny](examples/Tiny), [SerialSpeaker](examples/SerialSpeaker), [Voices](examples/Voices), [KanaAndWords](examples/KanaAndWords), [TalkingClock](examples/TalkingClock), [TouchDisplay](examples/TouchDisplay), [WebSpeaker](examples/WebSpeaker), [NoSpeaker](examples/NoSpeaker). ESP-IDF: [speak](examples/esp_idf/speak), [tiny](examples/esp_idf/tiny), [serial_speaker](examples/esp_idf/serial_speaker), [benchmark](examples/esp_idf/benchmark). All of them build; the Japanese README lists which ran on a board.
 
-All tests on the boards ran **without sound**. Samples, speed, memory and gapless playback were checked, how it sounds through a speaker was not.
+**Nobody listened** in the tests on the boards. Samples, speed, memory and gapless playback were checked, how it sounds through a speaker was not.
 
 ESP32-S3 and ESP32-P4 only, with ESP-IDF 5.5.7 or Arduino core 3.3 (pioarduino 55.03.312-1).
 
