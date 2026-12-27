@@ -6,6 +6,7 @@
 // so the integer weight 2q - (2^bits - 1) is exact. Only the activations are
 // rounded, to int16 with one scale per row.
 #pragma once
+#include "optimize.h"
 #include "port.h"
 
 namespace kome {
@@ -33,6 +34,23 @@ constexpr int kLanes = 8;
 /// whole groups of eight: the widths of the voices, 76 and 116, are not multiples of 8.
 constexpr int padded(int n) { return (n + kLanes - 1) & ~(kLanes - 1); }
 
+#if defined(ESP_PLATFORM) && !defined(KOME_TTS_NO_SIMD) && (CONFIG_IDF_TARGET_ESP32 || CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4)
+#define KOME_SIMD 1
+#endif
+/// Weights in a tile: w[k][8], or w[8][k] for the ESP32, which multiplies one column after the
+/// other and wants the activations kShift places after an aligned address.
+#if KOME_SIMD && CONFIG_IDF_TARGET_ESP32
+#define KOME_COLUMNS 1
+#else
+#define KOME_COLUMNS 0
+#endif
+constexpr int kShift = KOME_COLUMNS;
+
+#if KOME_FIXED
+void normalize(const float *x, float *out, int d);
+void normalize(const int32_t *x, int32_t *out, int d);  // Q16
+const char *kernel_name();
+#else
 /// Internal RAM for one tile of unpacked weights.
 struct alignas(16) Tile { int16_t w[kLanes]; };
 
@@ -45,16 +63,13 @@ float quantize(const float *x, int16_t *q, int n);
 void multiply(const int16_t *a, const float *a_scale, int n, const Packed &w, Tile *tile,
               float *out, int stride, bool add, bool relu);
 
-/// One row by eight unpacked columns. k is a multiple of 8, a and w 16-byte aligned.
+/// One row by eight unpacked columns. k is a multiple of 8, a and w 16-byte aligned (a + kShift).
 void dot8_c(const int16_t *a, const int16_t *w, int k, int32_t *out);
-#if defined(ESP_PLATFORM) && !defined(KOME_TTS_NO_SIMD) && (CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4)
-#define KOME_SIMD 1
-#endif
 /// The kernel in use: the same results as dot8_c().
 void dot8(const int16_t *a, const int16_t *w, int k, int32_t *out);
 const char *kernel_name();
 
 /// Row-wise x / sqrt(mean(x^2) + 1.2e-7) * g + b. g and b are float16 rows, or null.
 void normalize(const float *x, float *out, int d, const float *g, const float *b);
-
+#endif
 }  // namespace kome

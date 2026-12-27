@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #define KOME_INNER_LOOPS 1
 #include "optimize.h"
+#if !KOME_FIXED
 #include "kernels.h"
 #include <math.h>
 
@@ -53,14 +54,21 @@ KOME_HOT float quantize(const float *x, int16_t *q, int n) {
 
 KOME_HOT void dot8_c(const int16_t *a, const int16_t *w, int k, int32_t *out) {
   int32_t s[kLanes] = {0};
+#if KOME_COLUMNS
+  for (int j = 0; j < kLanes; j++) for (int i = 0; i < k; i++) s[j] += (int32_t)a[i] * *w++;
+#else
   for (int i = 0; i < k; i++, w += kLanes) {
     const int32_t x = a[i];
     for (int j = 0; j < kLanes; j++) s[j] += x * w[j];
   }
+#endif
   for (int j = 0; j < kLanes; j++) out[j] = s[j];
 }
 
-#if KOME_SIMD && CONFIG_IDF_TARGET_ESP32S3
+#if KOME_COLUMNS
+extern "C" void kome_dot8_esp32(const int16_t *a, const int16_t *w, int k, int32_t *out);
+void dot8(const int16_t *a, const int16_t *w, int k, int32_t *out) { kome_dot8_esp32(a, w, k, out); }
+#elif KOME_SIMD && CONFIG_IDF_TARGET_ESP32S3
 extern "C" void kome_dot8_s3(const int16_t *a, const int16_t *w, int k, void *lanes);
 KOME_HOT void dot8(const int16_t *a, const int16_t *w, int k, int32_t *out) {
   uint32_t v[16] __attribute__((aligned(16)));
@@ -88,7 +96,7 @@ namespace {
 #if KOME_SIMD && CONFIG_IDF_TARGET_ESP32S3
 extern "C" void kome_unpack4_s3(const uint8_t *p, int stride, int groups, int16_t *out);
 #define unpack4 kome_unpack4_s3
-#elif KOME_SIMD
+#elif KOME_SIMD && !KOME_COLUMNS
 extern "C" void kome_unpack4_p4(const uint8_t *p, int stride, int groups, int16_t *out);
 #define unpack4 kome_unpack4_p4
 #endif
@@ -105,6 +113,33 @@ struct Tables {
 };
 const Tables &tables() { static const Tables t; return t; }
 
+#if KOME_COLUMNS
+/// Columns [c, c + 8) of w, one after the other. Columns and rows past the end, up to a multiple of 8, become 0.
+KOME_HOT void unpack(const Packed &w, int c, Tile *tile, const Tables &t) {
+  const int left = w.cols - c, cols = left < kLanes ? left : kLanes, bits = w.bits, rows = padded(w.rows), step = rows / 2;
+  const uint32_t row_bits = (uint32_t)w.cols * bits, codes = (uint32_t)(cols * bits);
+  const uint32_t *const table = bits == 4 ? t.four : bits == 3 ? t.three : t.two, mask = (1u << 2 * bits) - 1;
+  uint32_t bit = (uint32_t)c * bits;
+  auto next = [&](int r) -> uint32_t {  // the eight codes of a row
+    const uint8_t *p = w.q + (bit >> 3); const uint32_t shift = bit & 7, end = shift + codes;
+    uint32_t x = p[0]; if (end > 8) x |= p[1] << 8; if (end > 16) x |= p[2] << 16; if (end > 24) x |= (uint32_t)p[3] << 24;
+    x >>= shift; if (end > 32) x |= (uint32_t)p[4] << (32 - shift);
+    (void)r; bit += row_bits;
+    return x;
+  };
+  uint32_t *o = (uint32_t *)tile[0].w;
+  for (int r = 0; r < w.rows; r += 2, o++) {
+    uint32_t x = next(r), y = r + 1 < w.rows ? next(r + 1) : 0, *q = o;
+    const bool both = r + 1 < w.rows;
+    for (int j = 0; j < 4; j++, q += 2 * step, x >>= 2 * bits, y >>= 2 * bits) {
+      const uint32_t u = table[x & mask], v = both ? table[y & mask] : 0;
+      q[0] = (u & 0xffff) | v << 16; q[step] = u >> 16 | (v & 0xffff0000);
+    }
+  }
+  int16_t *z = tile[0].w;
+  for (int j = 0; j < kLanes; j++, z += rows) for (int r = j < cols ? w.rows : 0; r < rows; r++) z[r] = 0;
+}
+#else
 /// Columns [c, c + 8) of w. Columns and rows past the end, up to a multiple of 8, become 0.
 KOME_HOT void unpack(const Packed &w, int c, Tile *tile, const Tables &t) {
   const int left = w.cols - c, cols = left < kLanes ? left : kLanes;
@@ -146,6 +181,7 @@ KOME_HOT void unpack(const Packed &w, int c, Tile *tile, const Tables &t) {
     for (int j = 0; j < kLanes; j++, bit += w.bits) v[j] = j < cols ? (int16_t)(2 * (code_at(w.q, bit, w.bits) & mask) - mask) : 0;
   }
 }
+#endif
 }  // namespace
 
 KOME_HOT void multiply(const int16_t *a, const float *a_scale, int n, const Packed &w, Tile *tile,
@@ -185,6 +221,8 @@ KOME_HOT void multiply(const int16_t *a, const float *a_scale, int n, const Pack
 const char *kernel_name() {
 #if KOME_SIMD && CONFIG_IDF_TARGET_ESP32S3
   return "int16 PIE (ESP32-S3)";
+#elif KOME_COLUMNS
+  return "int16 MAC16 (ESP32)";
 #elif KOME_SIMD
   return "int16 PIE (ESP32-P4)";
 #else
@@ -205,3 +243,4 @@ KOME_HOT void normalize(const float *x, float *out, int d, const float *g, const
   else for (int j = 0; j < d; j++) out[j] = x[j] * s;
 }
 }  // namespace kome
+#endif

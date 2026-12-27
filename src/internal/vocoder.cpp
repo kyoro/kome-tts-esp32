@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #define KOME_INNER_LOOPS 1
 #include "optimize.h"
+#if !KOME_FIXED
 #include "vocoder.h"
 #include "fastmath.h"
 #include <algorithm>
@@ -215,3 +216,4 @@ KOME_HOT void Vocoder::voiced_step(bool end, float *out) {
   if (at >= 0) { const int16_t *n = over_ + (at & (kRing - 1)); for (int i = 0; i < 128; i++) out[i] += (float)n[i] * (1 / kNoise); }
 }
 }  // namespace kome
+#endif

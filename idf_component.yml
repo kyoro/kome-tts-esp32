@@ -4,7 +4,7 @@ url: https://github.com/kyoro/kome-tts-esp32
 repository: https://github.com/kyoro/kome-tts-esp32.git
 license: Apache-2.0
 tags: [tts, speech, japanese, audio]
-targets: [esp32s3, esp32p4]
+targets: [esp32, esp32s3, esp32c3, esp32p4]
 dependencies:
   idf: ">=5.3"
 files:

@@ -54,7 +54,7 @@ static kome_tts_err_t say(kome_tts_t *tts, int i, const kome_tts_options_t *o, k
 }
 
 static void bench(kome_tts_t *tts, const char *voice, bool all) {
-  constexpr int trials = 3;  // the times hardly change
+  constexpr int trials = KOME_FIXED ? 1 : 3;  // the times hardly change
   printf("| text | voice | audio s | first audio ms (median / worst) | RTF (median / worst) | text | encoder | decoder | vocoder ms | peak bytes |\n");
   for (int t = 0; t < (int)(sizeof kTexts / sizeof *kTexts); t++) {
     if (!all && t != 1) continue;
@@ -92,8 +92,10 @@ static bool dump(void *, const int16_t *pcm, size_t n) {
 
 /// The vector kernel must give exactly what the plain one gives.
 static void check_kernel() {
+#if !KOME_FIXED
   using namespace kome;
-  static int16_t a[kMaxInner + 16] __attribute__((aligned(16))), w[(kMaxInner + 8) * 8] __attribute__((aligned(16)));
+  static int16_t a0[kMaxInner + 16] __attribute__((aligned(16))), w[(kMaxInner + 8) * 8] __attribute__((aligned(16)));
+  int16_t *const a = a0 + kShift;
   uint32_t r = 1, bad = 0, t0, c = 0, v = 0;
   auto rnd = [&] { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return r; };
   for (int i = 0; i < 300; i++) {
@@ -105,6 +107,7 @@ static void check_kernel() {
     if (memcmp(x, y, sizeof x) && bad++ < 2) for (int j = 0; j < 8; j++) printf("k %d lane %d: %ld, should be %ld\n", k, j, (long)y[j], (long)x[j]);
   }
   printf("kernel check: %u of 300 differ. 144 x 8 products: %u cycles, plain C %u\n", (unsigned)bad, (unsigned)v, (unsigned)c);
+#endif
 }
 
 extern "C" void app_main(void) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #define KOME_INNER_LOOPS 1
 #include "optimize.h"
+#if !KOME_FIXED
 #include "cnn.h"
 #include <algorithm>
 
@@ -27,7 +28,7 @@ KOME_HOT void apply(const CnnSpec &spec, Scratch &s, int t, int base, int end, i
   const int d = spec.d, x = spec.hidden, dl = spec.dilation(t), block = t % spec.blocks;
   const float *norm = s.norm.data(), *w = s.dw.data();
   float *line = s.wide.data();
-  int16_t *q = s.q.data();
+  int16_t *q = s.rows();
   for (int i = 0; i < m; i++) {
     const float *r[7];
     int lo = 7, hi = 0;
@@ -57,7 +58,7 @@ KOME_HOT void apply(const CnnSpec &spec, Scratch &s, int t, int base, int end, i
 bool Scratch::fit(const CnnSpec &s, int chunk) {
   auto room = [](auto &v, size_t n) { return v.size() >= n || (v.free(), v.exact(n)); };
   return chunk <= 32 && s.hidden <= kMaxInner && s.hidden >= padded(s.d) && room(norm, (size_t)(2 * kReach * widest(s) + chunk) * s.d) && room(wide, (size_t)chunk * s.hidden) &&
-         room(q, (size_t)chunk * s.hidden) && room(tile, (size_t)s.hidden) && room(dw, (size_t)7 * s.d) && room(affine, (size_t)3 * s.d);
+         room(q, (size_t)chunk * s.hidden + kShift) && room(tile, (size_t)s.hidden) && room(dw, (size_t)7 * s.d) && room(affine, (size_t)3 * s.d);
 }
 
 bool CnnStream::init(const CnnSpec &spec, int chunk, int limit) {
@@ -144,3 +145,4 @@ int CnnStream::finish(Scratch &s, float *out) {
   return 0;
 }
 }  // namespace kome
+#endif

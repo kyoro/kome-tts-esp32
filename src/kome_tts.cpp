@@ -62,19 +62,25 @@ float gain_of(int width) { return width <= 48 ? 1.10f : width <= 76 ? 0.78f : 0.
 struct Speech {
   kome_tts *t; const kome_tts_options_t *o; kome_tts_write_t write; void *user; int64_t start;
   /// Gives n <= kBlock samples to the user.
-  bool send(const float *x, int n) {
+  bool send(const Real *x, int n) {
     int16_t pcm[kBlock];
+#if KOME_FIXED
+    const int32_t loud = to_fixed(o->volume * 32767.0f, 15);
+    for (int i = 0; i < n; i++) pcm[i] = (int16_t)((mulh(x[i] * 32, loud) + 2048) >> 12);  // Q29 * Q15 / 2^32 = Q12
+    return give(pcm, n);
+#else
     const float volume = o->volume * 32767.0f;
     for (int i = 0; i < n; i++) { const float y = x[i] * volume; pcm[i] = (int16_t)(y + (y < 0 ? -0.5f : 0.5f)); }
     return give(pcm, n);
+#endif
   }
   bool silence(int n) {
     int16_t pcm[kBlock] = {0};
     for (; n > 0; n -= kBlock) if (!give(pcm, n < kBlock ? n : kBlock)) return false;
     return true;
   }
-  bool go(const float *x, int n) { float y[kBlock]; n = t->level.push(x, n, y); return !n || send(y, n); }
-  bool finish() { float y[kBlock]; const int n = t->level.finish(y); return !n || send(y, n); }
+  bool go(const Real *x, int n) { Real y[kBlock]; n = t->level.push(x, n, y); return !n || send(y, n); }
+  bool finish() { Real y[kBlock]; const int n = t->level.finish(y); return !n || send(y, n); }
 
  private:
   bool give(const int16_t *pcm, int n) {
@@ -112,7 +118,7 @@ kome_tts_err_t say(Speech &s, const Sequence &q, View piece) {
   v.seed = s.o->seed + t->stats.sentences * 7919;
   Timing time;
   const int64_t wrote = t->stats.write_us;
-  const bool done = t->voice.run(t->scratch, q, v, {[](void *self, const float *x, int n) { return ((Speech *)self)->go(x, n); }, &s}, &time) && s.finish();
+  const bool done = t->voice.run(t->scratch, q, v, {[](void *self, const Real *x, int n) { return ((Speech *)self)->go(x, n); }, &s}, &time) && s.finish();
   if (t->low_memory) { t->voice.release(); t->scratch.release(); }
   t->stats.sentences++; t->stats.symbols += (uint32_t)q.ids.size();
   t->stats.encoder_us += time.encoder; t->stats.decoder_us += time.decoder; t->stats.vocoder_us += time.vocoder - (t->stats.write_us - wrote);
