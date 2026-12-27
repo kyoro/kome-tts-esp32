@@ -36,7 +36,7 @@ Results for 1.0.0:
 
 - **Models.** The three voices and mame-yomi are the same bytes. All 8,898 English words and readings are the same.
 - **Text.** Two sets of 4,036 lines (36 natural ones, the rest put together at random): 1 and 2 lines differ, none of them natural. 2,606 lines with much punctuation: none differ. Lines that kome-tts itself cannot say are left out (36 to 107 for each set). The cause is rounding to 16 bits.
-- **Voice.** 141 results, 47 sentences with each voice: a signal to noise ratio of 42.4 dB on average, at least 27.7 dB. Two results are one frame (10.7 ms) longer or shorter. Small differences in pitch move the phase, which lowers this number. The test gives both the same gain, because the loudness is handled differently here.
+- **Voice.** 141 results, 47 sentences with each voice. 139 have the same length: a signal to noise ratio of 42.4 dB on average, at least 27.7 dB. Two are one frame (10.7 ms) longer or shorter, so their samples cannot be compared. These numbers are from a Mac; the last bits of floating point differ between computers, and with them which sentences are affected (in CI, gcc on x86: 140 sentences, 41.7 dB on average, at least 26.9 dB, one of another length). Small differences in pitch move the phase, which lowers this number. The test gives both the same gain, because the loudness is handled differently here.
 - **`KOME_TTS_TINY`.** Voice: 34.3 dB on average, at least 20.2 dB, all of the same length. Text: 136 of 4,036 lines are read differently from the standard build, because of rare letters such as é and ﬁ; the 36 natural lines are the same.
 - **Chips.** The samples of both boards agree with the ones of a computer to 43 dB and more (standard) and 41 dB (`KANA_ONLY`); the number of samples is equal.
 

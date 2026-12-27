@@ -85,7 +85,7 @@ mame-tts-esp32 の値は、[同プロジェクトの測定](https://github.com/k
 |---|---|
 | モデル4つと英単語 8,898語 | すべて同じ |
 | 読みとアクセント（4,036行を2組、記号の多い 2,606行） | 違ったのは 1行、2行、0行。自然な文では差なし |
-| 波形（3つの声で計141文） | SN 比の平均 42.4 dB、最低 27.7 dB（標準） |
+| 波形（標準、3つの声で計141文） | 139文は同じ長さで、SN 比の平均 42.4 dB、最低 27.7 dB。2文は長さが 10.7 ms 違う |
 
 詳しくは [docs/testing.md](docs/testing.md)。
 
@@ -195,15 +195,15 @@ tts.sayKana("ア'メガ/フ'ル。");              // アクセントまで指�
 | [Voices](examples/Voices) | 3つの声、速さ、高さ、抑揚、音量 | ビルド |
 | [KanaAndWords](examples/KanaAndWords) | 読みの確認、アクセントの指定、単語の登録 | ビルド |
 | [TalkingClock](examples/TalkingClock) | 時刻を話す時計 | ビルド |
-| [TouchDisplay](examples/TouchDisplay) | タッチで話すお米の顔（FNK0104B、LovyanGFX） | ビルド |
+| [TouchDisplay](examples/TouchDisplay) | タッチで話すお米の顔（FNK0104B、LovyanGFX） | S3 実機で起動まで（タッチは未確認） |
 | [WebSpeaker](examples/WebSpeaker) | ブラウザや curl から話させる | ビルド |
-| [NoSpeaker](examples/NoSpeaker) | スピーカーなしで波形を受け取り、速度を測る | ビルド |
+| [NoSpeaker](examples/NoSpeaker) | スピーカーなしで波形を受け取り、速度を測る | S3 実機 |
 
 | ESP-IDF | 内容 | 確認 |
 |---|---|---|
 | [speak](examples/esp_idf/speak) | C での短い例 | ビルド |
 | [tiny](examples/esp_idf/tiny) | 最小の構成 | ビルド |
-| [serial_speaker](examples/esp_idf/serial_speaker) | 話し方や読みをコマンドで変えられる対話式 | ビルド |
+| [serial_speaker](examples/esp_idf/serial_speaker) | 話し方や読みをコマンドで変えられる対話式 | P4 実機、S3 はビルドのみ |
 | [benchmark](examples/esp_idf/benchmark) | docs/bench.md の測定 | S3・P4 実機 |
 
 開発中の実機試験は**すべて無音**で行いました。波形、速さ、メモリ、裏での再生の途切れは実機で確かめましたが、スピーカーからの聞こえ方は確かめていません。

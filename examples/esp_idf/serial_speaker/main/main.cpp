@@ -46,6 +46,9 @@ extern "C" void app_main(void) {
   if (e) { printf("%s\n", kome_tts_error_name(e)); return; }
 
   kome_tts_options_t options = KOME_TTS_OPTIONS_DEFAULT();
+#if !CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+  uart_flush_input((uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM);  // noise from opening the port is not a text
+#endif
   printf("Type a text and press Enter. /speed /pitch /volume /gap /kana /read /word /stop /stats\n");
 
   static char line[2048];

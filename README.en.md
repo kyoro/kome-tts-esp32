@@ -85,7 +85,7 @@ Readings and accents come from mame-yomi. kome-tts reports 79.6 % of sentences r
 |---|---|
 | Four models and 8,898 English words | identical |
 | Readings and accents (two sets of 4,036 lines, 2,606 lines with much punctuation) | 1, 2 and 0 lines differ, none of them natural |
-| Samples (141 sentences over three voices) | signal to noise ratio 42.4 dB on average, at least 27.7 dB (standard) |
+| Samples (standard, 141 sentences over three voices) | 139 of the same length, signal to noise ratio 42.4 dB on average, at least 27.7 dB; two are 10.7 ms longer or shorter |
 
 See [docs/testing.md](docs/testing.md).
 
