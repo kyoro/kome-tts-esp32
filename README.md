@@ -1,0 +1,242 @@
+# kome-tts-esp32
+
+ESP32-S3 と ESP32-P4 の中だけで動く、**米粒サイズの日本語音声合成**ライブラリです。いちばん小さな構成は、**フラッシュ 52 KB、RAM 59 KB、PSRAMなし**（ESP32-S3）。漢字かな交じり文をそのまま話す構成でも、フラッシュ 326 KB、RAM 89 KB から使えます。
+
+[English](README.en.md) | [Arduino リファレンス](docs/arduino.md) | [ベンチマーク](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [テスト](docs/testing.md) | [クレジット](NOTICE)
+
+```cpp
+#include <KomeTTS.h>
+#include <KomeTTS_Boards.h>
+
+I2SClass i2s;
+KomeTTS tts;
+
+void setup() {
+  komeBeginAudio(i2s, KomeBoard{4, 5, 6});   // MAX98357A などの BCLK, LRCLK, DIN
+  tts.begin();
+  tts.attach(i2s, 2);
+  tts.say("こんにちは。お米のように小さな、音声合成です。");   // すぐに戻り、裏で話します
+}
+
+void loop() {}
+```
+
+## 先人への感謝
+
+このライブラリの声と読みは、すべて先人の成果です。作者の皆さんに、心から感謝します。
+
+- **[kome-tts](https://github.com/satoru-net/kome-tts)**（satorunet さん）— 移植元。声を 15.8 KB（圧縮時）まで小さくした、3つの音響モデルを作りました
+- **[mame-tts](https://github.com/shunmoridev/mame-tts)**（shunmoridev さん）— 漢字の読みとアクセントを 253 KB で推定する mame-yomi と、音響モデルの構造
+- **[chibi-tts](https://github.com/simulacra-inc/chibi-tts)**、**[chibi-yomi](https://github.com/simulacra-inc/chibi-yomi)**（simulacra-inc、Sakasegawa さん）— 声の教師モデルと音を作るしくみ、英単語の読み
+- **[tiny-voca](https://github.com/n4ze3m/tiny-voca)**（Muhammed Nazeem さん）、**[Irodori-TTS](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small)**（Aratako さん）、**[Haqumei](https://github.com/o24s/haqumei)**（o24s さん）、**[mecab-ipadic](https://github.com/taku910/mecab/tree/master/mecab-ipadic)**（奈良先端科学技術大学院大学）— そのまた土台になった、音声合成、声、読みの教師、辞書
+
+Irodori-TTS、chibi-tts、mame-tts、kome-tts と続く軽量化の流れを、マイコンの上まで運ぶことを目指しました。何を使い、何を変えたかは [NOTICE](NOTICE) に記しています。
+
+> これは kome-tts の**非公式の派生版**です。上に挙げたプロジェクトの作者が作成・承認・サポートするものではありません。移植版の不具合は、上流ではなくこのリポジトリの Issue へお願いします。
+
+## ベンチマーク
+
+「こんにちは。小さなマイコンだけで、音声を合成しています。」を合成したときの値です。
+
+| 構成 | 話せるもの | フラッシュ | RAM 最大 | 1秒の音声を作る時間<br>P4 / S3 | 最初の音まで<br>P4 / S3 |
+|---|---|---:|---:|---:|---:|
+| **標準**（`kome`、英単語あり） | 漢字、仮名、英単語 | 474 KB | 226 KB | 0.30 / 0.53 秒 | 100 / 165 ms |
+| **小さい**（`TINY`、`kome-min`） | 漢字、仮名 | 326 KB | 89 KB | 0.25 / 0.46 秒 | 73 / 128 ms |
+| **最小**（`TINY` + `KANA_ONLY`、`kome-min`） | アクセント付きの仮名 | **52 KB** | **59 KB** | 0.24 / 0.43 秒 | 46 / 80 ms |
+
+- 2026-12-26 に実機で測定。ESP32-P4 rev 3.2（400 MHz、Waveshare ESP32-P4-NANO）と ESP32-S3 rev 0.2（240 MHz、Freenove FNK0104B）、ESP-IDF v5.5.7、オーディオ出力なし、3回の中央値。結果のばらつきは1割未満です
+- フラッシュは、ライブラリのモデルとプログラムの合計です（S3、リンカーのマップから集計）。ESP-IDF や Arduino core は含みません。P4 では 4〜10 KB ほど大きくなります
+- 標準だけが PSRAM にモデルを写します。PSRAM がなくても、ほぼ同じ速さで動きます（S3 で 0.530 秒、RAM 214 KB）
+- 1 KB = 1,000 バイト。裏で再生する機能は、ほかに約 40 KB のRAMを使います
+
+すべての条件と結果、測り直す手順は **[docs/bench.md](docs/bench.md)** にあります。
+
+### 3つの声
+
+どれも同じ女性の声（chibi-tts の mio）を、違う大きさにしたものです。使う声だけがファームウェアに入ります。
+
+| 声 | モデル | 1秒の音声を作る時間（標準）P4 / S3 | RAM（標準 / `TINY`） |
+|---|---:|---:|---:|
+| `kome` | 63,656 バイト | 0.302 / 0.528 秒 | 226 / 120 KB |
+| `kome-30k` | 33,178 バイト | 0.244 / 0.438 秒 | 191 / 101 KB |
+| `kome-min` | 17,564 バイト | 0.210 / 0.383 秒 | 170 / 89 KB |
+
+kome-tts の説明では、大きいほど声の高さや響きの再現度が高く、`kome-min` は音質がやや劣化しますが、試聴した範囲では内容を問題なく聞き取れるとのことです。この移植版では、音質の聴取評価をしていません。
+
+### mame-tts-esp32 との比較
+
+[mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) は、同じ作者が mame-tts を移植したものです。同じボード、同じ文で比べています。
+
+| | mame-tts-esp32 | 標準 | 小さい | 最小 |
+|---|---:|---:|---:|---:|
+| フラッシュ（S3） | 709 KB | 474 KB | 326 KB | **52 KB** |
+| RAM 最大 | 269 KB | 226 KB | 89 KB | **59 KB** |
+| 1秒の音声を作る時間（P4 / S3） | 0.30 / 0.54 秒 | 0.30 / 0.53 秒 | 0.25 / 0.46 秒 | 0.24 / 0.43 秒 |
+| 声 | 男性2・女性2 | 女性1 | 女性1 | 女性1 |
+| 英語 | 英語の発音で話す | 8,898語を片仮名で読む | 1文字ずつ読む | – |
+
+mame-tts-esp32 の値は、[同プロジェクトの測定](https://github.com/kyoro/mame-tts-esp32/blob/v1.0.0/docs/bench.md)（声 mio、10回の中央値）です。フラッシュは集計方法が少し違い、使わない部分をリンカーが外す前の値です。**声を選びたい、英語を話したいなら mame-tts-esp32、小さくしたいなら kome-tts-esp32** が向いています。
+
+### 読みの正確さ
+
+読みとアクセントは mame-yomi によるもので、kome-tts が公表している値は、文の正解率 79.6%、アクセントの一致率 80.8%（JSUT 1,000文）です。この移植版では測り直さず、読みが公式版と一致することを確かめました。
+
+| 公式版の kome-tts との比較 | 結果 |
+|---|---|
+| モデル4つと英単語 8,898語 | すべて同じ |
+| 読みとアクセント（4,036行を2組、記号の多い 2,606行） | 違ったのは 1行、2行、0行。自然な文では差なし |
+| 波形（3つの声で計141文） | SN 比の平均 42.4 dB、最低 27.7 dB（標準） |
+
+詳しくは [docs/testing.md](docs/testing.md)。
+
+## 向いている用途
+
+- 「お風呂が沸きました」「ドアが開いています」のような**通知や案内を、小さなフラッシュに何文でも**入れるもの。最小構成なら、1文は数十バイトの仮名です
+- 「〇番のお客様」「気温は△度」のように、**中身がその場で変わる文**
+- PSRAM のない ESP32-S3 や、Wi-Fi、画面、ほかの処理にRAMを残したい機器
+- ネットワークを使えない、または使いたくない機器。文が端末の外に出ません
+- 小さなロボット、時計、電子工作、教材
+
+## 向いていない用途
+
+- 朗読やナレーションなど、自然さが第一のもの
+- 人名、地名、薬の名前など、**読み間違いが許されない**案内。使う場合は `addWord()` か仮名で読みを指定し、必ず聞いて確かめてください
+- 警報など、人の安全を音声だけに頼るもの
+- 男性の声や、英語の発音が必要なもの
+
+## 使い方
+
+### Arduino IDE
+
+[Code → Download ZIP](https://github.com/kyoro/kome-tts-esp32) を「スケッチ → ライブラリをインクルード → .ZIP形式のライブラリをインストール」で入れます。Tools の Partition Scheme は **Huge APP**、PSRAM はボードにあれば有効にします（FNK0104B は **OPI PSRAM**）。
+
+### PlatformIO
+
+```ini
+[env:s3]
+platform = https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip
+framework = arduino
+board = esp32-s3-devkitc-1
+board_build.partitions = huge_app.csv
+lib_deps = https://github.com/kyoro/kome-tts-esp32.git
+```
+
+このリポジトリのサンプルは、そのままビルドできます。
+
+```sh
+PLATFORMIO_SRC_DIR=SerialSpeaker pio run -d examples -e s3 -t upload -t monitor   # P4 は -e p4
+```
+
+### ESP-IDF
+
+`main/idf_component.yml` に加えます。
+
+```yaml
+dependencies:
+  kome-tts-esp32:
+    git: https://github.com/kyoro/kome-tts-esp32.git
+```
+
+```c
+#include "kome_tts.h"
+
+static bool play(void *user, const int16_t *pcm, size_t samples) { /* 24 kHz モノラル */ return true; }
+
+const kome_tts_config_t config = KOME_TTS_CONFIG_DEFAULT();
+kome_tts_t *tts;
+kome_tts_create(&config, &tts);
+kome_tts_speak(tts, "こんにちは。", NULL, play, NULL);
+```
+
+呼ぶタスクのスタックを約 5.5 KB 使います。10 KB ほど用意してください。
+
+### 声、英単語、話し方
+
+```cpp
+tts.begin(kome_tts_model_voice_min());                       // 小さな声
+tts.begin(kome_tts_model_voice(), kome_tts_model_words());   // 英単語 8,898語を片仮名で読む（+53 KB）
+
+tts.setSpeed(1.2f);        // 0.25〜4 倍
+tts.setPitch(-2);          // ±24 半音
+tts.setIntonation(1.3f);   // 0（棒読み）〜4 倍
+tts.setVolume(0.5f);       // 0〜1
+
+tts.addWord("Wi-Fi", "ワ'イファイ");         // 読み間違える語を登録
+tts.reading("橋の端で、箸を拾った。");        // ハシ'ノ/ハシデ、ハ'シヲ/ヒロッタ。
+tts.sayKana("ア'メガ/フ'ル。");              // アクセントまで指定して話す
+```
+
+`'` の直後で音が下がり、`/` で句が分かれます。全関数の説明は [Arduino リファレンス](docs/arduino.md)へ。
+
+### 最小の構成にする
+
+1. パソコンか標準の構成で、話したい文を仮名にします（`tts.reading()` または `build/speak -r`）
+2. `build_opt.h`（Arduino IDE）か `build_flags`（PlatformIO）に `-DKOME_TTS_TINY -DKOME_TTS_KANA_ONLY` と書きます。ESP-IDF では menuconfig で選びます
+3. `tts.begin(KOME_TTS_CONFIG_SMALLEST())` で始め、`tts.sayKana("オフロガ/ワキマ'シタ。")` で話します
+
+そのまま動く例が [Tiny](examples/Tiny)（Arduino）と [tiny](examples/esp_idf/tiny)（ESP-IDF）にあります。漢字を読む機能を残すなら、`KOME_TTS_TINY` だけにします。
+
+## 小さくするための工夫
+
+- 3ビットの重みを圧縮されたまま持ち、使う8列だけを展開。行列の積は S3 と P4 のベクトル命令で計算し、結果は C 版と1ビットも変わりません
+- 必要な行だけを残して計算するので、文が長くなっても波形用のRAMは増えません
+- 英単語の辞書は、194 KB のテキストを 53 KB にして、フラッシュに置いたまま引きます
+- 使わない機能とモデルは、リンカーが丸ごと外します
+
+うまくいかなかった試みも含めて、[移植の記録](docs/porting.md)にまとめています。
+
+## サンプル
+
+| Arduino | 内容 | 確認 |
+|---|---|---|
+| [Speak](examples/Speak) | いちばん短い例 | ビルド |
+| [Tiny](examples/Tiny) | 最小の構成 | ビルド |
+| [SerialSpeaker](examples/SerialSpeaker) | シリアルモニターに打った文を話す | ビルド |
+| [Voices](examples/Voices) | 3つの声、速さ、高さ、抑揚、音量 | ビルド |
+| [KanaAndWords](examples/KanaAndWords) | 読みの確認、アクセントの指定、単語の登録 | ビルド |
+| [TalkingClock](examples/TalkingClock) | 時刻を話す時計 | ビルド |
+| [TouchDisplay](examples/TouchDisplay) | タッチで話すお米の顔（FNK0104B、LovyanGFX） | ビルド |
+| [WebSpeaker](examples/WebSpeaker) | ブラウザや curl から話させる | ビルド |
+| [NoSpeaker](examples/NoSpeaker) | スピーカーなしで波形を受け取り、速度を測る | ビルド |
+
+| ESP-IDF | 内容 | 確認 |
+|---|---|---|
+| [speak](examples/esp_idf/speak) | C での短い例 | ビルド |
+| [tiny](examples/esp_idf/tiny) | 最小の構成 | ビルド |
+| [serial_speaker](examples/esp_idf/serial_speaker) | 話し方や読みをコマンドで変えられる対話式 | ビルド |
+| [benchmark](examples/esp_idf/benchmark) | docs/bench.md の測定 | S3・P4 実機 |
+
+開発中の実機試験は**すべて無音**で行いました。波形、速さ、メモリ、裏での再生の途切れは実機で確かめましたが、スピーカーからの聞こえ方は確かめていません。
+
+## 対応する環境
+
+ESP32-S3 と ESP32-P4。ESP-IDF 5.5.7 と Arduino core 3.3（pioarduino 55.03.312-1）で確認しています。ESP32（無印）、C3、C6 などは対象外です。
+
+## 制限
+
+- 日本語専用です。英単語の辞書にない語は、1文字ずつ読みます
+- 人名、地名、同形異音語などは誤読することがあります
+- 音量は、公式版のように文ごとにそろえず、声ごとの固定値とリミッターで調整します
+- 1つのエンジンは一度に1つの文章だけを扱います
+
+## ライセンス
+
+[Apache License 2.0](LICENSE)。Copyright 2026 Kyosuke Inoue。上流の著作権表示は [NOTICE](NOTICE) と [LICENSES/](LICENSES) にあります。
+
+再配布するときは、`LICENSE`、`NOTICE`、`LICENSES/` を一緒に渡してください。モデルを埋め込んだファームウェアや製品の配布も同じです。
+
+- 音響モデル3つと mame-yomi は、**変更せずに**使っています
+- 英単語の辞書は、chibi-yomi の語と読みを変えずに、**格納形式だけ**を変えています
+
+### 声の出所
+
+声は、特定の人物の録音ではなく、合成音声から作られています。kome-tts によれば、chibi-tts の作者が Irodori-TTS v4.1-Small（MIT）で、声質を文章で指定して生成した音声が元です。Irodori-TTS の学習に使われた音声の内訳は公開されていないとのことです。商用利用を検討する場合は、このことも考慮して、利用者自身で判断してください。
+
+### 責任ある利用のお願い
+
+kome-tts と同じく、次の利用は控えてください。
+
+- 本人の同意を得ない、実在の人物の声の模倣やなりすまし
+- ディープフェイクなど、人を欺くための音声や、偽情報の拡散
+
+意図せず実在の人の声に似る可能性もあります。これはお願いであり、ライセンスに条件を加えるものではありません。

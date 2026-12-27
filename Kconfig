@@ -1,0 +1,25 @@
+menu "kome-tts"
+
+    config KOME_TTS_SIMD
+        bool "Use the vector instructions of the ESP32-S3 and ESP32-P4"
+        default y
+        help
+            Several times faster, with exactly the same samples. Turn it off only to
+            compare, or to look for a problem.
+
+    config KOME_TTS_TINY
+        bool "The smallest memory and code"
+        default n
+        help
+            Computes 4 rows at a time instead of 16, keeps 16 bits of what the networks
+            remember, compiles for size and normalizes only the characters of Japanese
+            texts. Slower, and with a little more noise in the numbers.
+
+    config KOME_TTS_KANA_ONLY
+        bool "Only kana, no reading of kanji"
+        default n
+        help
+            Leaves out kome_tts_speak(), kome_tts_reading() and the user's words, with
+            the code behind them. kome_tts_speak_kana() stays.
+
+endmenu
