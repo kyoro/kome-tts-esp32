@@ -1,5 +1,7 @@
 # How it works
 
+[← kome-tts-esp32](../README.en.md) | [Guide to all three sisters](https://github.com/kyoro/tts-esp32/blob/main/README.en.md)
+
 ```
 text ── reader ──> symbols, pitch ── encoder ──> durations ── decoder ──> 135 parameters ── vocoder ── limiter ──> samples
         mame-yomi, words            └────────── kome.tts ──────────┘      every 10.7 ms      24 kHz

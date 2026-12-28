@@ -1,10 +1,13 @@
 # kome-tts-esp32
 
+> 🏠 [Guide to all three](https://github.com/kyoro/tts-esp32/blob/main/README.en.md) ・ 🫘 [mame](https://github.com/kyoro/mame-tts-esp32/blob/main/README.en.md) (expressive) ・ 🍚 **kome** (this page) ・ 🌾 [awa](https://github.com/kyoro/awa-tts-esp32/blob/main/README.en.md) (smallest)<br>
+> [▶ Listen to the three](https://kyoro.github.io/tts-esp32/) ・ [🎛 Demo with all three on one board](https://github.com/kyoro/tts-esp32/blob/main/demo/README.md#english)
+
 **Japanese text to speech the size of a grain of rice** (*kome*), running entirely on an ESP32, ESP32-S3, ESP32-C3 or ESP32-P4. The smallest build takes **52 KB of flash and 59 KB of RAM, without PSRAM** (ESP32-S3). Reading ordinary Japanese text with kanji starts at 326 KB of flash and 89 KB of RAM.
 
 There are two sister projects: [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) with more voices and spoken English, and [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32), which is smaller still. See [which one to choose](#sister-projects-and-which-one-to-choose).
 
-[日本語](README.md) | [All three sisters](https://github.com/kyoro/tts-esp32/blob/main/README.en.md) | [Arduino reference (Japanese)](docs/arduino.md) | [Benchmarks](docs/bench.md) | [How it works](docs/architecture.md) | [Porting notes (Japanese)](docs/porting.md) | [Tests](docs/testing.md) | [Credits](NOTICE)
+[日本語](README.md) | [Arduino reference (Japanese)](docs/arduino.md) | [Benchmarks](docs/bench.md) | [How it works](docs/architecture.md) | [Porting notes (Japanese)](docs/porting.md) | [Tests](docs/testing.md) | [Credits](NOTICE)
 
 ```cpp
 #include <KomeTTS.h>
@@ -91,7 +94,9 @@ See [docs/testing.md](docs/testing.md).
 
 ## Sister projects, and which one to choose
 
-**[tts-esp32](https://github.com/kyoro/tts-esp32/blob/main/README.en.md)** is the guide to all three: listen to them, compare them on each chip, and try the demo that switches between them.
+**[tts-esp32](https://github.com/kyoro/tts-esp32/blob/main/README.en.md)** is the guide to all three: [listen to them](https://kyoro.github.io/tts-esp32/), compare them on each chip, and choose.
+
+To try them on a board, take the [demo there](https://github.com/kyoro/tts-esp32/blob/main/demo/README.md#english): one firmware with all three, chosen on the display, which also speaks what you type in the serial monitor. It is there for Arduino and ESP-IDF, for the Freenove FNK0104B and the M5Stack Core, Core2, CoreS3, Cardputer and Tab5 (on the M5Stack boards it has only been built, not run).
 
 Three ports of small Japanese text to speech engines to the ESP32 family (ESP32, S3, C3, P4), by the same author. They are used in almost the same way (`begin()`, `attach()`, `say()`), so it is easy to change from one to another.
 
@@ -115,7 +120,7 @@ Three ports of small Japanese text to speech engines to the ESP32 family (ESP32,
 - **If in doubt, take kome-tts-esp32.** Take mame-tts-esp32 for a choice of voices or English pronunciation, and awa-tts-esp32 if space is short or the sentences are known in advance
 - **For the ESP32 and the ESP32-C3** take awa, or kome with the voice `kome-min` or `kome-30k`: they have time to spare. mame just keeps up on the ESP32, with both cores, and does not on the ESP32-C3
 - The numbers come from the benchmarks of each project ([mame](https://github.com/kyoro/mame-tts-esp32/blob/main/docs/bench.md), [kome](https://github.com/kyoro/kome-tts-esp32/blob/main/docs/bench.md), [awa](https://github.com/kyoro/awa-tts-esp32/blob/main/docs/bench.md)), on the same boards with the same sentence. The flash size of mame was taken before the linker removes unused parts. 1 KB = 1,000 bytes
-- The voices were not compared by listening
+- The quality of the voices was not rated in a listening test. [Compare them by ear](https://kyoro.github.io/tts-esp32/)
 
 ## On the ESP32 and the ESP32-C3
 
@@ -193,6 +198,8 @@ tts.sayKana("ア'メガ/フ'ル。");                               // with the 
 [Tiny](examples/Tiny) (Arduino) and [tiny](examples/esp_idf/tiny) (ESP-IDF) are complete. Use `KOME_TTS_TINY` alone to keep the reading of kanji.
 
 ## Examples and what was tested
+
+To hear all three sisters on one board with a display, see the [demo in tts-esp32](https://github.com/kyoro/tts-esp32/blob/main/demo/README.md#english).
 
 Arduino: [Speak](examples/Speak), [Tiny](examples/Tiny), [SerialSpeaker](examples/SerialSpeaker), [Voices](examples/Voices), [KanaAndWords](examples/KanaAndWords), [TalkingClock](examples/TalkingClock), [TouchDisplay](examples/TouchDisplay), [WebSpeaker](examples/WebSpeaker), [NoSpeaker](examples/NoSpeaker). ESP-IDF: [pcm](examples/esp_idf/pcm), [speak](examples/esp_idf/speak), [tiny](examples/esp_idf/tiny), [serial_speaker](examples/esp_idf/serial_speaker), [benchmark](examples/esp_idf/benchmark). All of them build; the Japanese README lists which ran on a board.
 

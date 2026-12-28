@@ -1,5 +1,7 @@
 # 移植の記録 — 工夫したこと、うまくいかなかったこと
 
+[← kome-tts-esp32](../README.md) | [3姉妹の総合案内](https://github.com/kyoro/tts-esp32)
+
 [kome-tts](https://github.com/satoru-net/kome-tts) の「辞書内蔵版」を ESP32-S3 / P4 に移し、さらに小さくし、無印 ESP32 / C3 に広げるまでの記録です。土台は、同じ作者が [mame-tts](https://github.com/shunmoridev/mame-tts) を移植した [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) です。断りのない数値は 2026-12-26 の測定で、最終版の性能は [bench.md](bench.md) にあります。RTF は、1秒の音声を作るのにかかる秒数です。
 
 ## 進め方
