@@ -4,7 +4,7 @@
 
 There are two sister projects: [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) with more voices and spoken English, and [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32), which is smaller still. See [which one to choose](#sister-projects-and-which-one-to-choose).
 
-[日本語](README.md) | [Arduino reference (Japanese)](docs/arduino.md) | [Benchmarks](docs/bench.md) | [How it works](docs/architecture.md) | [Porting notes (Japanese)](docs/porting.md) | [Tests](docs/testing.md) | [Credits](NOTICE)
+[日本語](README.md) | [All three sisters](https://github.com/kyoro/tts-esp32/blob/main/README.en.md) | [Arduino reference (Japanese)](docs/arduino.md) | [Benchmarks](docs/bench.md) | [How it works](docs/architecture.md) | [Porting notes (Japanese)](docs/porting.md) | [Tests](docs/testing.md) | [Credits](NOTICE)
 
 ```cpp
 #include <KomeTTS.h>
@@ -90,6 +90,8 @@ Readings and accents come from mame-yomi. kome-tts reports 79.6 % of sentences r
 See [docs/testing.md](docs/testing.md).
 
 ## Sister projects, and which one to choose
+
+**[tts-esp32](https://github.com/kyoro/tts-esp32/blob/main/README.en.md)** is the guide to all three: listen to them, compare them on each chip, and try the demo that switches between them.
 
 Three ports of small Japanese text to speech engines to the ESP32 family (ESP32, S3, C3, P4), by the same author. They are used in almost the same way (`begin()`, `attach()`, `say()`), so it is easy to change from one to another.
 

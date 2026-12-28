@@ -4,7 +4,7 @@ ESP32 の中だけで動く、**米粒サイズの日本語音声合成**ライ�
 
 声の種類や英語の発音が要るなら [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32)、もっと小さくしたいなら [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32) があります。[姉妹プロジェクトと選び方](#姉妹プロジェクトと選び方)で比べられます。
 
-[English](README.en.md) | [Arduino リファレンス](docs/arduino.md) | [ベンチマーク](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [テスト](docs/testing.md) | [クレジット](NOTICE)
+[English](README.en.md) | [3姉妹の案内](https://github.com/kyoro/tts-esp32) | [Arduino リファレンス](docs/arduino.md) | [ベンチマーク](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [テスト](docs/testing.md) | [クレジット](NOTICE)
 
 ```cpp
 #include <KomeTTS.h>
@@ -91,6 +91,8 @@ kome-tts の説明では、大きいほど声の高さや響きの再現度が�
 詳しくは [docs/testing.md](docs/testing.md)。
 
 ## 姉妹プロジェクトと選び方
+
+3姉妹の聴き比べ、チップごとの比較、1台で3つを切り替えるデモは、案内所の **[tts-esp32](https://github.com/kyoro/tts-esp32)** にまとめています。
 
 同じ作者が、小さな日本語音声合成を ESP32 シリーズ（無印、S3、C3、P4）に移植した3部作です。使い方（`begin()`、`attach()`、`say()`）はほぼ同じなので、後から乗り換えられます。
 
